@@ -1,0 +1,7 @@
+*.pyc
+*.ipynb
+*.DS_Store
+__pycache__/
+
+sq-venv/
+data/
