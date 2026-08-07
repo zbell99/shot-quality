@@ -17,6 +17,7 @@ packaging==26.3
 pandas==3.0.5
 patsy==1.0.2
 pillow==12.3.0
+pyarrow==25.0.0
 pydantic==2.13.4
 pydantic_core==2.46.4
 pyparsing==3.3.2
