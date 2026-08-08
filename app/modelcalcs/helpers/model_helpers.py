@@ -207,14 +207,14 @@ def export_results(results, output_dir, generate_visualizations=True):
             combined_proba_list = []
             combined_proba_list.extend(train_proba_list)
             combined_proba_list.extend(val_proba_list)
-            proba_df = pd.DataFrame(combined_proba_list, columns=['ShotId', 'Probability'])
+            proba_df = pd.DataFrame(combined_proba_list, columns=['ShotId', 'shot_quality_probability'])
             proba_csv = f"{output_dir}/{model_name.lower().replace(' ', '_')}_train_val_probabilities.csv"
             proba_df.to_csv(proba_csv, index=False)
             print(f"\n{model_name} Training and Validation Probabilities saved to: {proba_csv}")
 
             test_proba_list = model_results.get('Test Probabilities')
             if test_proba_list is not None:
-                test_df = pd.DataFrame(test_proba_list, columns=['ShotId', 'Probability'])
+                test_df = pd.DataFrame(test_proba_list, columns=['ShotId', 'shot_quality_probability'])
                 test_csv = f"{output_dir}/{model_name.lower().replace(' ', '_')}_test_predictions.csv"
                 test_df.to_csv(test_csv, index=False)
                 print(f"\n{model_name} Test Probabilities saved to: {test_csv}")

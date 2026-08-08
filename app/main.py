@@ -22,5 +22,6 @@ def train_models_endpoint(dataset: str):
 
     model_df = dc.prep_model_df(dataset)
     results = mt.train_models(model_df, output_dir=f"app/modelcalcs/results/{dataset}")
-    return {"status": "success", "message": f"Model training triggered for dataset: {dataset}", "results": results}
+    shooter_leaderboard = res.shooter_skill(folder=dataset)
+    return {"status": "success", "message": f"Model training triggered for dataset: {dataset}", "results": results, "shooter_leaderboard": shooter_leaderboard}
     
