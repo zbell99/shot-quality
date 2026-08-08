@@ -1,5 +1,30 @@
 import math
 import numpy as np
+import pandas as pd
+
+def slot_to_tracking_col_names(slot):
+    """
+    Maps a given slot number to the corresponding tracking column names for that slot.
+
+    Parameters:
+    slot (int): The slot number (1-5).
+
+    Returns:
+    tuple: A tuple containing the tracking column names for the given slot.
+    """
+    if slot < 1 or slot > 10:
+        raise ValueError("Slot number must be between 1 and 10.")
+    elif slot == 10:
+        return (f'Player{slot}X', f'Player{slot}Y')
+    else:
+        return (f'Player0{slot}X', f'Player0{slot}Y')
+
+
+def extract_player_coords(row, role, tracking_df):
+    """Extract player X,Y coordinates for a specific shot and slot"""
+    cols = slot_to_tracking_col_names(int(row[f'{role.capitalize()}Slot']))
+    shot_data = tracking_df[tracking_df['ShotId'] == row['ShotId']]
+    return pd.Series([shot_data[cols[0]].values[0], shot_data[cols[1]].values[0]])
 
 # def calculate_angle_two_vectors(vector1, vector2):
 #     """
@@ -100,7 +125,7 @@ def calculate_angle_from_basket(point):
     delta_x = point[0] - basket[0]
     delta_y = abs(point[1] - basket[1]) #approaching from left or right doesn't matter, since we don't know if shooter is left or right handed, and assuming shots from left and right sides of basket can be treated equally.
     angle = math.degrees(math.atan2(delta_y, delta_x))
-    return angle - 180 #since basket in on the right side of court, most angles would be negative. We flip by 180 degrees to make it positive. 
+    return abs(angle - 180) #since basket in on the right side of court, most angles would be negative. We flip by 180 degrees to make it positive. 
 
 
 def calculate_speed_from_distance_and_time(start, end, frames, hz=50):
