@@ -9,14 +9,10 @@ import numpy as np
 
 import statsmodels.api as sm
 from sklearn.metrics import accuracy_score, classification_report
+from sklearn.model_selection import train_test_split
 import xgboost as xgb
 
-from modelcalcs.helpers.plotting_helpers import feature_importance_table, plot_auc_curves
-
-# Grid search configuration
-FEATURE_POOL = []
-MIN_FEATURES = 2
-MAX_FEATURES = 4
+from app.modelcalcs.helpers.plotting_helpers import feature_importance_table, plot_auc_curves
 
 HYPERPARAMETERS = {
     'XGBoost': [
@@ -34,9 +30,9 @@ def build_lr_candidates(feature_combos, target, train_df, val_df, test_df, rando
     
     for features in feature_combos:
         datasets = {
-            "train": (train_df[features], train_df[target]),
-            "validation": (val_df[features], val_df[target]),
-            "test": test_df[features],
+            "train": (train_df['ShotId'], train_df[features], train_df[target]),
+            "validation": (val_df['ShotId'], val_df[features], val_df[target]),
+            "test": (test_df['ShotId'], test_df[features]),
         }
         lr_results = build_logistic_regression_statsmodels(datasets)
         lr_val_acc = lr_results['Validation Accuracy']
@@ -45,7 +41,6 @@ def build_lr_candidates(feature_combos, target, train_df, val_df, test_df, rando
             'Features': str(features),
             'Hyperparameters': '{}',
             'Val Accuracy': lr_val_acc,
-            'Test Accuracy': lr_results['Test Accuracy'],
         })
         
         if lr_val_acc > best['score']:
@@ -61,11 +56,10 @@ def build_xgb_candidates(feature_combos, target, train_df, val_df, test_df, rand
     
     for features in feature_combos:
         datasets = {
-            "train": (train_df[features], train_df[target]),
-            "validation": (val_df[features], val_df[target]),
-            "test": test_df[features],
+            "train": (train_df['ShotId'], train_df[features], train_df[target]),
+            "validation": (val_df['ShotId'], val_df[features], val_df[target]),
+            "test": (test_df['ShotId'], test_df[features]),
         }
-        
         for hparams in HYPERPARAMETERS['XGBoost']:
             xgb_hparams = {**hparams, 'random_state': random_state}
             model = xgb.XGBClassifier(**xgb_hparams)
@@ -76,7 +70,6 @@ def build_xgb_candidates(feature_combos, target, train_df, val_df, test_df, rand
                 'Features': str(features),
                 'Hyperparameters': str(hparams),
                 'Val Accuracy': xgb_val_acc,
-                'Test Accuracy': xgb_results['Test Accuracy'],
             })
             
             if xgb_val_acc > best['score']:
@@ -85,15 +78,23 @@ def build_xgb_candidates(feature_combos, target, train_df, val_df, test_df, rand
     return candidates, best
 
 def build_model_sklearn(model, datasets):
-    X_train, y_train = datasets['train']
-    X_val, y_val = datasets['validation']
-    X_test = datasets['test']
+    train_shot_ids, X_train, y_train = datasets['train']
+    val_shot_ids, X_val, y_val = datasets['validation']
+    test_shot_ids, X_test = datasets['test']
+    
+    # Convert to numeric types (handles object dtypes from CSV loading)
+    X_train = X_train.astype(float)
+    X_val = X_val.astype(float)
+    X_test = X_test.astype(float)
+    y_train = y_train.astype(float)
+    y_val = y_val.astype(float)
 
     model.fit(X=X_train, y=y_train)
 
     val_preds = model.predict(X_val)
     test_preds = model.predict(X_test)
     
+    train_proba = model.predict_proba(X_train)[:, 1]
     val_proba = model.predict_proba(X_val)[:, 1]
     test_proba = model.predict_proba(X_test)[:, 1]
 
@@ -104,17 +105,25 @@ def build_model_sklearn(model, datasets):
         "Validation Classification Report": classification_report(y_val, val_preds, output_dict=True),
         "Validation Predictions": val_preds,
         "Test Predictions": test_preds,
-        "Validation Probabilities": val_proba,
-        "Test Probabilities": test_proba,
+        "Training Probabilities": list(zip(train_shot_ids, train_proba)),
+        "Validation Probabilities": list(zip(val_shot_ids, val_proba)),
+        "Test Probabilities": list(zip(test_shot_ids, test_proba)),
         "Validation Truth": y_val,
     }
 
 
 def build_logistic_regression_statsmodels(datasets):
     """Build logistic regression using statsmodels for automatic p-values and statistics."""
-    X_train, y_train = datasets['train']
-    X_val, y_val = datasets['validation']
-    X_test = datasets['test']
+    train_shot_ids, X_train, y_train = datasets['train']
+    val_shot_ids, X_val, y_val = datasets['validation']
+    test_shot_ids, X_test = datasets['test']
+    
+    # Convert to numeric types (handles object dtypes from CSV loading)
+    X_train = X_train.astype(float)
+    X_val = X_val.astype(float)
+    X_test = X_test.astype(float)
+    y_train = y_train.astype(float)
+    y_val = y_val.astype(float)
     
     # Add constant (intercept) for statsmodels
     X_train_sm = sm.add_constant(X_train)
@@ -126,6 +135,7 @@ def build_logistic_regression_statsmodels(datasets):
     results = logit_model.fit(disp=0)
     
     # Get predictions
+    train_preds_proba = results.predict(X_train_sm)
     val_preds_proba = results.predict(X_val_sm)
     test_preds_proba = results.predict(X_test_sm)
     val_preds = (val_preds_proba > 0.5).astype(int)
@@ -138,8 +148,9 @@ def build_logistic_regression_statsmodels(datasets):
         "Validation Classification Report": classification_report(y_val, val_preds, output_dict=True),
         "Validation Predictions": val_preds,
         "Test Predictions": test_preds,
-        "Validation Probabilities": val_preds_proba,
-        "Test Probabilities": test_preds_proba,
+        "Training Probabilities": list(zip(train_shot_ids, train_preds_proba)),
+        "Validation Probabilities": list(zip(val_shot_ids, val_preds_proba)),
+        "Test Probabilities": list(zip(test_shot_ids, test_preds_proba)),
         "Validation Truth": y_val,
     }
 
@@ -155,8 +166,8 @@ def export_results(results, output_dir, generate_visualizations=True):
         if model_name in results:
             model_results = results[model_name]
             metrics[model_name] = {
-                k: v for k, v in model_results.items() if k != "Model" 
-                and k not in ["Validation Predictions", "Test Predictions", "Validation Probabilities", "Test Probabilities", "Validation Truth", "Test Truth"]
+                'Validation Accuracy': model_results.get('Validation Accuracy'),
+                'Validation Classification Report': model_results.get('Validation Classification Report'),
             }
             # Save model object separately
             model = model_results["Model"]
@@ -185,6 +196,28 @@ def export_results(results, output_dir, generate_visualizations=True):
                 importance_df.to_csv(importance_csv, index=False)
                 print(f"\n{model_name} Feature Importance:")
                 print(importance_df.to_string(index=False))
+
+    # Save test predictions and probabilities for each model
+    for model_name in ['Logistic Regression', 'XGBoost']:
+        if model_name in results:
+            model_results = results[model_name]
+            train_proba_list = model_results.get('Training Probabilities')
+            val_proba_list = model_results.get('Validation Probabilities')
+            #combine train and val probabilities for a single CSV
+            combined_proba_list = []
+            combined_proba_list.extend(train_proba_list)
+            combined_proba_list.extend(val_proba_list)
+            proba_df = pd.DataFrame(combined_proba_list, columns=['ShotId', 'Probability'])
+            proba_csv = f"{output_dir}/{model_name.lower().replace(' ', '_')}_train_val_probabilities.csv"
+            proba_df.to_csv(proba_csv, index=False)
+            print(f"\n{model_name} Training and Validation Probabilities saved to: {proba_csv}")
+
+            test_proba_list = model_results.get('Test Probabilities')
+            if test_proba_list is not None:
+                test_df = pd.DataFrame(test_proba_list, columns=['ShotId', 'Probability'])
+                test_csv = f"{output_dir}/{model_name.lower().replace(' ', '_')}_test_predictions.csv"
+                test_df.to_csv(test_csv, index=False)
+                print(f"\n{model_name} Test Probabilities saved to: {test_csv}")
     
     if generate_visualizations:
         # Plot AUC curves
