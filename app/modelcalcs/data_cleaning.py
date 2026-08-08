@@ -171,7 +171,7 @@ def player_locations(model_df, shot_lineups_df, first_frame_tracking_df, last_fr
     return model_df
 
 
-def prep_model_df():
+def prep_model_df(folder):
     """
     Prepares the model DataFrame by merging shot events and lineups data.
 
@@ -179,9 +179,9 @@ def prep_model_df():
     pd.DataFrame: The prepared model DataFrame.
     """
     # Step 1: Read shot events data and lineup data
-    shot_events_df = read_parquet("app/modelcalcs/data/initial/shot_events.parquet")
-    shot_lineups_df = read_parquet("app/modelcalcs/data/initial/shot_lineups.parquet")
-    shot_tracking_df = read_parquet("app/modelcalcs/data/initial/tracking_frames.parquet")
+    shot_events_df = read_parquet(f"app/modelcalcs/data/{folder}/shot_events.parquet")
+    shot_lineups_df = read_parquet(f"app/modelcalcs/data/{folder}/shot_lineups.parquet")
+    shot_tracking_df = read_parquet(f"app/modelcalcs/data/{folder}/tracking_frames.parquet")
 
     last_frame_tracking_df = shot_tracking_df[shot_tracking_df['SecondsToRelease'] == 0]
     first_frame_tracking_df = shot_tracking_df[shot_tracking_df['RelativeTimeSeconds'] == 0]
@@ -235,7 +235,7 @@ def prep_model_df():
 
     model_df = model_df[columns_to_keep]
 
-    model_df.to_csv("app/modelcalcs/data/initial/transformed/model_df.csv", index=False)
+    model_df.to_csv(f"app/modelcalcs/data/{folder}/transformed/model_df.csv", index=False)
     return model_df
 
 if __name__ == "__main__":

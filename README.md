@@ -76,5 +76,5 @@ curl http://127.0.0.1:8000/health # GET request
 
 Train endpoint:
 ```bash
-curl http://127.0.0.1:8000/train # GET request, with data folder as a parameter
+curl http://127.0.0.1:8000/train?dataset=initial # GET request, with data folder as a parameter
 ```

@@ -1,3 +1,6 @@
+import matplotlib
+matplotlib.use('agg')  # Use non-interactive backend for worker threads
+
 import pickle
 import matplotlib.pyplot as plt
 import numpy as np
@@ -38,7 +41,7 @@ def plot_auc_curves(results, output_dir):
             
         model_result = results[model_name]
         y_test = model_result['Validation Truth'].values
-        test_proba = model_result['Validation Probabilities']
+        test_proba = np.array([p[1] for p in model_result['Validation Probabilities']])
         
         # Calculate ROC curve
         fpr, tpr, _ = roc_curve(y_test, test_proba)
